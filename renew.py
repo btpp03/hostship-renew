@@ -13,7 +13,7 @@ host-ship.com 免费服务器自动续期（Jexactyl 面板 client API，纯 HTT
   - 剩余天数 > HS_MIN_DAYS  -> 静默跳过（只打印，不发 TG）
   - 否则续到封顶（最多 HS_MAX_ROUNDS 轮）
   - 成功发 1 条精简 TG；「已到封顶」是正常状态、不告警；真出错才告警并 exit 1
-环境变量: HS_API_KEY HS_UUID [HS_BASE] [HS_MIN_DAYS] [HS_TOPUP_DAYS] [HS_MAX_ROUNDS]
+环境变量: HS_API_KEY HS_UUID [HS_LABEL] [HS_BASE] [HS_MIN_DAYS] [HS_TOPUP_DAYS] [HS_MAX_ROUNDS]
           [TG_BOT_TOKEN] [TG_CHAT_ID] [TG_THREAD_ID]
 """
 import json
@@ -34,6 +34,7 @@ REPO = os.environ.get("GITHUB_REPOSITORY", "btpp03/hostship-renew")
 TG_TOKEN = os.environ.get("TG_BOT_TOKEN", "")
 TG_CHAT = os.environ.get("TG_CHAT_ID", "")
 TG_THREAD = os.environ.get("TG_THREAD_ID", "")
+LABEL = os.environ.get("HS_LABEL", "").strip()   # 多台服务器时用来区分 TG 消息
 
 
 def log(*a):
@@ -94,6 +95,8 @@ def tg(text):
     if not TG_TOKEN or not TG_CHAT:
         log("[tg] 未配置 TG_BOT_TOKEN/TG_CHAT_ID，跳过通知")
         return
+    if LABEL:
+        text = "[%s] %s" % (LABEL, text)
     import urllib.parse
     for extra in ([{"message_thread_id": TG_THREAD}] if TG_THREAD else []) + [{}]:
         data = {"chat_id": TG_CHAT, "text": text, "disable_web_page_preview": "true"}

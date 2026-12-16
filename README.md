@@ -34,6 +34,8 @@
 |---|---|
 | `HS_API_KEY` | 面板 client API key（`ptlc_...`） |
 | `HS_UUID` | 服务器 UUID（面板 URL `/server/<short>` → 详情里取完整 UUID） |
+| `HS2_API_KEY` | **2 号服务器的** client API key（用 `renew-2.yml` 时必填） |
+| `HS2_UUID` | **2 号服务器的** UUID / short id |
 | `HS_BASE` | `https://panel.host-ship.com` |
 | `TG_BOT_TOKEN` | Telegram bot token |
 | `TG_CHAT_ID` | 通知目标 chat id |
@@ -47,6 +49,19 @@
    - Method: `POST`，Header `Authorization: Bearer <fine-grained PAT，actions:write>` + `Content-Type: application/json`
    - Body: `{"ref":"main"}` → `204` 即触发成功
    - 频率：每天 06:45 / 18:45 UTC（脚本自己守门，多余的点会静默跳过）
+
+## 多台服务器（2 号腿）
+
+同一个面板账号可以只有 1 台服，但**同一平台多个账号各 1 台**时，用第二个 workflow 并行跑，
+不共用一个 `HS_UUID`（改动 1 号腿的凭据容易连坐）：
+
+- `renew.yml` → 1 号：`HS_API_KEY` / `HS_UUID`（cron-job.org job `8630217`）
+- `renew-2.yml` → 2 号：`HS2_API_KEY` / `HS2_UUID`（cron-job.org job 另建一条）
+- 两条腿都调同一个 `renew.py`，靠环境变量区分；`HS_LABEL` 只用来给 TG 消息加前缀，例如
+  `[host-ship 2号 btpphs2-node] ✅ host-ship 续期成功：10 天 → 14 天（2 轮）`
+
+> 2 号腿的部署记录（2026-12-16）：账号 `btpphs2`、服务器 `btpphs2-node`（`#e25c8a2f`，DE-02 节点）。
+> 注意 DE-02 这台母机 2026-12 起多次整机闪断 —— 那属于平台侧故障，续期腿（纯面板数据库操作）不受影响。
 
 ## 本地自测
 

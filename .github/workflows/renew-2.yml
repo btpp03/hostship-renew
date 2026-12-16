@@ -1,0 +1,57 @@
+name: host-ship 自动续期 (2号 btpphs2-node)
+
+# 与 1 号腿完全独立：同一份 renew.py，只是换 HS2_* 的凭据 + HS_LABEL 用来区分 TG 消息。
+# 面板续期封顶由平台定（2026-11 实测 14 天）；脚本自己守门（剩余 > HS_MIN_DAYS 就静默跳过），
+# 且「已到封顶」的 400 不算失败。所以这里多发几个点也没关系。
+# GitHub 原生 schedule 经常丢 tick，真正的定时靠 cron-job.org 外部触发 workflow_dispatch（见 README）。
+on:
+  schedule:
+    - cron: '37 3,15 * * *'
+  workflow_dispatch:
+    inputs:
+      smoke:
+        description: '冒烟测试：只打一次 /renew 不做守门判断、不发 TG'
+        type: boolean
+        default: false
+      notify_test:
+        description: '只测 Telegram 通知链路（不碰面板）'
+        type: boolean
+        default: false
+      min_days:
+        description: '覆盖 HS_MIN_DAYS（手动调试用，留空=10）'
+        type: string
+        default: ''
+
+concurrency:
+  group: hostship-renew-2
+  cancel-in-progress: false
+
+jobs:
+  renew:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 检查 python
+        run: python3 -V
+
+      - name: 续期
+        env:
+          HS_API_KEY: ${{ secrets.HS2_API_KEY }}
+          HS_UUID: ${{ secrets.HS2_UUID }}
+          HS_BASE: ${{ secrets.HS_BASE }}
+          HS_LABEL: 'host-ship 2号 btpphs2-node'
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+          TG_THREAD_ID: ${{ secrets.TG_THREAD_ID }}
+          HS_MIN_DAYS: ${{ github.event.inputs.min_days != '' && github.event.inputs.min_days || '10' }}
+          HS_TOPUP_DAYS: '14'
+          HS_MAX_ROUNDS: '2'
+          HS_SMOKE: ${{ github.event.inputs.smoke == 'true' && '1' || '' }}
+          HS_NOTIFY_TEST: ${{ github.event.inputs.notify_test == 'true' && '1' || '' }}
+        run: python3 renew.py
+
+      - name: 失败时提示
+        if: failure()
+        run: echo "::warning::2号腿续期流程失败，看上面的日志"
